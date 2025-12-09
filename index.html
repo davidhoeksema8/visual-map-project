@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>EU Project Map with Pulsing Dots and Pin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<style>
+html, body { margin:0; padding:0; height:100%; }
+#map { width:100%; height:100%; }
+
+/* Tooltip */
+.baard-tooltip {
+  background-color: white;
+  border: 2px solid #007bff;
+  border-radius: 5px;
+  padding: 10px;
+  max-width: 260px;
+  font-family: Arial, sans-serif;
+  font-size: 14px;
+}
+
+/* Pulsing dots */
+.pulse-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: red;
+  animation: pulse 1.5s infinite;
+}
+.pulse-yellow {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: yellow;
+  animation: pulse 2s infinite;
+}
+
+/* Pulsing pin */
+.pulse-pin {
+  width: 30px;
+  height: 40px;
+  background-image: url('https://cdn-icons-png.flaticon.com/512/684/684908.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  transform-origin: center;
+}
+.pulse-pin.red {
+  filter: hue-rotate(180deg);
+  animation: pulse-pin 1s infinite alternate;
+}
+
+@keyframes pulse {
+  0% { transform: scale(0.6); opacity: 0.5; }
+  50% { transform: scale(1.2); opacity: 1; }
+  100% { transform: scale(0.6); opacity: 0.5; }
+}
+@keyframes pulse-pin {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+/* Legend */
+.legend {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: white;
+  border: 2px solid #555;
+  padding: 10px;
+  font-family: Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  border-radius: 5px;
+  z-index: 1000;
+}
+.legend h4 { margin:0 0 5px 0; font-size:16px; }
+
+/* Legend items */
+.legend-item {
+  display: flex;
+  align-items: center;
+  margin-bottom: 5px;
+}
+.legend-color {
+  width: 15px;
+  height: 15px;
+  margin-right: 5px;
+  border-radius: 50%;
+}
+.legend-pin {
+  width: 20px;
+  height: 30px;
+  margin-right: 5px;
+  background-size: contain;
+  background-repeat: no-repeat;
+}
+.legend-pin.blue { background-image: url('https://cdn-icons-png.flaticon.com/512/684/684908.png'); }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<!-- Legend -->
+<div class="legend">
+  <h4>Legend</h4>
+  <div class="legend-item">
+    <div class="legend-pin blue"></div>
+    <div>EU projects</div>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color" style="background:red;"></div>
+    <div>Active</div>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color" style="background:yellow;"></div>
+    <div>Planned</div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script>
+// Initialize map
+const map = L.map('map').setView([53.2, 5.6], 9);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '© OpenStreetMap contributors'
+}).addTo(map);
+
+// Pulsing blue pin for Baard (default)
+function createPinIcon(isRed) {
+  return L.divIcon({
+    className: '',
+    html: `<div class="pulse-pin ${isRed ? 'red' : ''}"></div>`,
+    iconSize: [30, 40],
+    iconAnchor: [15, 40]
+  });
+}
+const baardLatLng = [53.2245, 5.5667];
+const baardMarker = L.marker(baardLatLng, { icon: createPinIcon(false) }).addTo(map);
+
+// Tooltip
+const baardTooltip = L.popup({ closeButton: false, offset: [0, -45] })
+  .setContent(`
+    <div class="baard-tooltip">
+      <strong>Baard — EU Project: Waterwarmth</strong><br>
+      The city of Baard pilots a major EU project called <em>Waterwarmth</em>. This project concerns the energy transition and aims to heat houses and other infrastructure using heat from surface water. This technique (aquethermie) supports the EU’s goal of climate neutrality by 2050.
+    </div>
+  `);
+
+// Active and planned locations
+const activeLocations = [
+  [53.2000,5.7900],
+  [53.3833,5.3000],
+  [52.8550,5.7150],
+  [53.05,5.425]
+];
+const plannedLocations = [
+  [53.1,5.6],
+  [53.3,5.5]
+];
+
+// Arrays to store pulsing markers
+let activeDots = [];
+let plannedDots = [];
+
+// Function to create pulsing divIcon markers
+function createPulseMarker(latlng, colorClass) {
+  const divIcon = L.divIcon({
+    className: '',
+    html: `<div class="${colorClass}"></div>`,
+    iconSize: [16,16],
+    iconAnchor: [8,8]
+  });
+  return L.marker(latlng, { icon: divIcon }).addTo(map);
+}
+
+// Hover events: change pin color and show pulsing dots
+baardMarker.on('mouseover', () => {
+  baardMarker.setIcon(createPinIcon(true));
+  baardMarker.bindPopup(baardTooltip).openPopup();
+  activeLocations.forEach(loc => activeDots.push(createPulseMarker(loc,'pulse-dot')));
+  plannedLocations.forEach(loc => plannedDots.push(createPulseMarker(loc,'pulse-yellow')));
+});
+
+baardMarker.on('mouseout', () => {
+  baardMarker.setIcon(createPinIcon(false));
+  baardMarker.closePopup();
+  activeDots.forEach(dot => map.removeLayer(dot));
+  plannedDots.forEach(dot => map.removeLayer(dot));
+  activeDots = [];
+  plannedDots = [];
+});
+</script>
+</body>
+</html>
